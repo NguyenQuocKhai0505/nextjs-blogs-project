@@ -27,6 +27,7 @@ export type FeedPost = {
   shareCount?: number
   createdAt: Date | string
   author: PostAuthor
+  poll?: { id: number; question: string } | null
 }
 
 export type PostCardProps = {

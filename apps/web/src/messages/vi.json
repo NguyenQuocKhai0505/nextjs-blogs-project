@@ -347,5 +347,32 @@
     "deleted": "Đã xóa khoảnh khắc",
     "deleteFail": "Không xóa được khoảnh khắc.",
     "placeholder": "Màn hình camera Locket sẽ làm ở bước tiếp theo."
+  },
+  "poll": {
+    "label": "Bình chọn",
+    "add": "Thêm bình chọn",
+    "remove": "Bỏ bình chọn",
+    "create": "Tạo bình chọn",
+    "send": "Gửi bình chọn",
+    "question": "Đặt câu hỏi…",
+    "option": "Lựa chọn",
+    "addOption": "Thêm lựa chọn",
+    "duration": "Thời hạn",
+    "noLimit": "Không giới hạn",
+    "h1": "1 giờ",
+    "d1": "1 ngày",
+    "d3": "3 ngày",
+    "d7": "7 ngày",
+    "storyHint": "Bình chọn đóng khi story hết hạn.",
+    "votes": "lượt bình chọn",
+    "vote": "lượt bình chọn",
+    "removeVote": "Bỏ bình chọn của tôi",
+    "ended": "Kết quả cuối cùng",
+    "left": "còn lại",
+    "errQuestion": "Hãy nhập câu hỏi.",
+    "errOptions": "Cần ít nhất 2 lựa chọn khác nhau.",
+    "voteFail": "Không lưu được bình chọn.",
+    "signIn": "Đăng nhập để bình chọn.",
+    "loadFail": "Không tải được bình chọn."
   }
 }

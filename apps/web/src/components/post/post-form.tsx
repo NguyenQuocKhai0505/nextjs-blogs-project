@@ -11,7 +11,7 @@ import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { useState, useRef, useEffect } from "react"
 import Image from "next/image"
-import { X, Link as LinkIcon, Loader2, Plus, Sparkles } from "lucide-react"
+import { X, Link as LinkIcon, Loader2, Plus, Sparkles, BarChart3 } from "lucide-react"
 import { apiUrl } from "@/lib/api"
 import { authFetch } from "@/lib/auth-fetch"
 import type { PostCategory } from "@/lib/types"
@@ -24,6 +24,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useLocale } from "@/lib/i18n/locale-context"
 import { extractMentions, serializeMentions, stripMentions, type MentionUser } from "@/lib/mentions"
 import { MentionTextarea } from "@/components/post/mention-textarea"
+import { PollComposer } from "@/components/poll/poll-composer"
+import { emptyPollDraft, toPollInput, type PollDraft, type PollInput } from "@/lib/polls"
 
 //post form schema for validation
 const postSchema = z.object({
@@ -85,6 +87,8 @@ function PostForm({ post, mode = "create" }: PostFormProps){
     const [viewerRole, setViewerRole] = useState<"USER" | "ADMIN" | null>(null)
     const isAdmin = viewerRole === "ADMIN"
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const [pollEnabled, setPollEnabled] = useState(false)
+    const [pollDraft, setPollDraft] = useState<PollDraft>(() => emptyPollDraft())
     const [contentMentions, setContentMentions] = useState<MentionUser[]>(() =>
       extractMentions(post?.content ?? "")
     )
@@ -277,6 +281,15 @@ function PostForm({ post, mode = "create" }: PostFormProps){
     }
     //SUBMIT FORM
     const onFormSubmit = async (data: PostFormOutput) => {
+        let poll: PollInput | undefined
+        if (mode === "create" && pollEnabled) {
+            const result = toPollInput(pollDraft)
+            if (!result.ok) {
+                toast.error(t(result.error))
+                return
+            }
+            poll = result.poll
+        }
         startTransition(async()=>{
             try{
                 const payload = {
@@ -286,6 +299,7 @@ function PostForm({ post, mode = "create" }: PostFormProps){
                     categoryId: data.categoryId,
                     imageUrls: imageUrls.length ? JSON.stringify(imageUrls) : null,
                     videoUrls: videoUrls.length ? JSON.stringify(videoUrls) : null,
+                    ...(poll && { poll }),
                 }
 
                 const res = await (mode === "edit" && post
@@ -672,6 +686,23 @@ function PostForm({ post, mode = "create" }: PostFormProps){
                     <p className="text-sm text-red-700">{errors.content.message}</p>
                 }
             </div>
+
+            {mode === "create" ? (
+                <div className="space-y-2">
+                    <button
+                        type="button"
+                        onClick={() => setPollEnabled((v) => !v)}
+                        disabled={isPending}
+                        className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                    >
+                        <BarChart3 className="h-4 w-4" />
+                        {pollEnabled ? t("poll.remove") : t("poll.add")}
+                    </button>
+                    {pollEnabled ? (
+                        <PollComposer value={pollDraft} onChange={setPollDraft} disabled={isPending} />
+                    ) : null}
+                </div>
+            ) : null}
             
              {/* Media Upload Section */}
             <div className="space-y-4">

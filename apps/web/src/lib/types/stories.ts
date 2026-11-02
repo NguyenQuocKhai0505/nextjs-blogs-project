@@ -16,6 +16,7 @@ export type StoryItem = {
   createdAt: string
   expiresAt: string
   viewed: boolean
+  poll?: { id: number; question: string } | null
 }
 
 export type StoryGroup = {

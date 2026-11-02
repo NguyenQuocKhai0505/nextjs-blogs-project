@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { confirmToast } from "@/lib/confirm-toast"
-import { Trash2 } from "lucide-react"
+import { BarChart3, Trash2 } from "lucide-react"
 
 import { apiUrl } from "@/lib/api"
 import { authFetch } from "@/lib/auth-fetch"
@@ -16,6 +16,10 @@ import { serializeMentions, type MentionUser } from "@/lib/mentions"
 import { Button } from "@/components/ui/button"
 import { MentionText } from "@/components/post/mention-text"
 import { MentionTextarea } from "@/components/post/mention-textarea"
+import { PollCard } from "@/components/poll/poll-card"
+import { PollComposer } from "@/components/poll/poll-composer"
+import { emptyPollDraft, toPollInput, type PollDraft, type PollInput, type PollRef } from "@/lib/polls"
+import { useLocale } from "@/lib/i18n/locale-context"
 
 export type ApiComment = {
   id: number
@@ -24,6 +28,7 @@ export type ApiComment = {
   content: string
   createdAt: string
   author: { id: string; name: string; avatarUrl: string | null }
+  poll?: PollRef | null
 }
 
 type CommentNode = ApiComment & { children: CommentNode[] }
@@ -79,6 +84,9 @@ export default function CommentThread({
   const [topText, setTopText] = useState("")
   const [topMentions, setTopMentions] = useState<MentionUser[]>([])
   const [topSubmitting, setTopSubmitting] = useState(false)
+  const [pollEnabled, setPollEnabled] = useState(false)
+  const [pollDraft, setPollDraft] = useState<PollDraft>(() => emptyPollDraft())
+  const { t } = useLocale()
 
   const loadComments = useCallback(async () => {
     setLoading(true)
@@ -123,9 +131,10 @@ export default function CommentThread({
     return true
   }
 
-  const postComment = async (content: string, parentId: number | null) => {
-    const body: { content: string; parentId?: number } = { content }
+  const postComment = async (content: string, parentId: number | null, poll?: PollInput) => {
+    const body: { content: string; parentId?: number; poll?: PollInput } = { content }
     if (parentId != null) body.parentId = parentId
+    if (poll) body.poll = poll
     const res = await authFetch(`/posts/id/${postId}/comments`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -140,12 +149,23 @@ export default function CommentThread({
     if (!requireAuth()) return
     const text = topText.trim()
     if (!text) return
+    let poll: PollInput | undefined
+    if (pollEnabled) {
+      const result = toPollInput(pollDraft)
+      if (!result.ok) {
+        toast.error(t(result.error))
+        return
+      }
+      poll = result.poll
+    }
     setTopSubmitting(true)
     try {
-      const row = await postComment(serializeMentions(text, topMentions), null)
+      const row = await postComment(serializeMentions(text, topMentions), null, poll)
       setFlat((prev) => [...prev, row])
       setTopText("")
       setTopMentions([])
+      setPollEnabled(false)
+      setPollDraft(emptyPollDraft())
       toast.success("Comment added")
     } catch {
       toast.error("Could not post comment.")
@@ -195,9 +215,23 @@ export default function CommentThread({
             "disabled:cursor-not-allowed disabled:opacity-50"
           )}
         />
-        <Button type="submit" size="sm" disabled={topSubmitting || !topText.trim()}>
-          {topSubmitting ? "Posting…" : "Post comment"}
-        </Button>
+        {pollEnabled ? (
+          <PollComposer value={pollDraft} onChange={setPollDraft} disabled={topSubmitting} />
+        ) : null}
+        <div className="flex items-center gap-3">
+          <Button type="submit" size="sm" disabled={topSubmitting || !topText.trim()}>
+            {topSubmitting ? "Posting…" : "Post comment"}
+          </Button>
+          <button
+            type="button"
+            onClick={() => setPollEnabled((v) => !v)}
+            disabled={topSubmitting}
+            className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          >
+            <BarChart3 className="h-4 w-4" />
+            {pollEnabled ? t("poll.remove") : t("poll.add")}
+          </button>
+        </div>
       </form>
 
       <div className="space-y-3">
@@ -317,6 +351,7 @@ function CommentBranch({
           <p className="mt-2 whitespace-pre-wrap text-sm">
             <MentionText text={node.content} />
           </p>
+          {node.poll ? <PollCard pollId={node.poll.id} className="mt-2" /> : null}
           {showReply ? (
             <div className="mt-2">
               {!replyOpen ? (

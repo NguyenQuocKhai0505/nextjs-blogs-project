@@ -13,6 +13,8 @@ import MessageInput from "@/components/contact/message-input"
 import { VoiceMessagePlayer } from "@/components/contact/voice-message-player"
 import { MessageTranslate } from "@/components/contact/message-translate"
 import { CreateGroupDialog } from "@/components/contact/create-group-dialog"
+import { PollCard } from "@/components/poll/poll-card"
+import type { PollInput, PollRef, PollState } from "@/lib/polls"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -62,6 +64,7 @@ export type ConversationItem = {
     audioDurationSec: number | null
     revokedAt?: string | null
     createdAt: string
+    poll?: PollRef | null
   } | null
 }
 
@@ -87,6 +90,7 @@ export type MessageItem = {
   revokedAt?: string | null
   createdAt: string
   sender: UserLite
+  poll?: PollRef | null
 }
 
 /** UUID / user id compare (avoids subtle mismatch between JWT and API casing). */
@@ -102,6 +106,7 @@ function lastMessagePreview(
   if (!m) return "—"
   if (m.revokedAt) return t("chat.revokedPreview")
   if (m.content?.trim()) return m.content
+  if (m.poll) return `📊 ${m.poll.question}`
   if (m.imageUrl) return t("chat.sentImage")
   if (m.videoUrl) return t("chat.sentVideo")
   if (m.audioUrl) return t("chat.sentVoice")
@@ -117,6 +122,8 @@ export default function ContactClient({
   const searchParams = useSearchParams()
   const [conversations, setConversations] =
     useState<ConversationItem[]>(initialConversations)
+  /** Latest poll counts pushed over the socket, keyed by poll id. */
+  const [livePolls, setLivePolls] = useState<Record<number, PollState>>({})
   const [activeId, setActiveId] = useState<number | null>(
     initialConversations[0]?.id ?? null
   )
@@ -330,6 +337,7 @@ export default function ContactClient({
             audioDurationSec: msg.audioDurationSec,
             revokedAt: msg.revokedAt ?? null,
             createdAt: msg.createdAt,
+            poll: msg.poll ?? null,
           },
         }
         copy.sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt))
@@ -367,12 +375,18 @@ export default function ContactClient({
                 audioUrl: msg.audioUrl,
                 audioDurationSec: msg.audioDurationSec,
                 revokedAt: msg.revokedAt ?? c.lastMessage.revokedAt ?? null,
+                poll: msg.poll ?? null,
               }
             : null,
         }
         copy.sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt))
         return copy
       })
+    })
+
+    socket.on("poll:updated", (payload: { poll: PollState }) => {
+      if (!payload?.poll) return
+      setLivePolls((prev) => ({ ...prev, [payload.poll.id]: payload.poll }))
     })
 
     return () => {
@@ -414,6 +428,7 @@ export default function ContactClient({
     videoUrl?: string
     audioUrl?: string
     audioDurationSec?: number
+    poll?: PollInput
   }) {
     if (!activeId) return
     const res = await authFetch("/messages", {
@@ -650,6 +665,17 @@ export default function ContactClient({
                                     isOwn={isMine}
                                     className={cn(
                                       m.content || m.imageUrl || m.videoUrl ? "mt-2" : ""
+                                    )}
+                                  />
+                                ) : null}
+                                {m.poll ? (
+                                  <PollCard
+                                    pollId={m.poll.id}
+                                    variant="bubble"
+                                    liveState={livePolls[m.poll.id] ?? null}
+                                    className={cn(
+                                      "my-1",
+                                      m.content || m.imageUrl || m.videoUrl || m.audioUrl ? "mt-2" : ""
                                     )}
                                   />
                                 ) : null}

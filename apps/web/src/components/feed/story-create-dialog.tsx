@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { Image as ImageIcon, Loader2, Type, Video } from "lucide-react"
+import { BarChart3, Image as ImageIcon, Loader2, Type, Video } from "lucide-react"
 import { toast } from "sonner"
 
 import { apiUrl } from "@/lib/api"
@@ -18,6 +18,8 @@ import {
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { PollComposer } from "@/components/poll/poll-composer"
+import { emptyPollDraft, toPollInput, type PollDraft } from "@/lib/polls"
 
 type Props = {
   open: boolean
@@ -27,8 +29,9 @@ type Props = {
 
 export function StoryCreateDialog({ open, onOpenChange, onCreated }: Props) {
   const { t } = useLocale()
-  const [tab, setTab] = useState<"image" | "video" | "text">("image")
+  const [tab, setTab] = useState<"image" | "video" | "text" | "poll">("image")
   const [text, setText] = useState("")
+  const [pollDraft, setPollDraft] = useState<PollDraft>(() => emptyPollDraft("none"))
   const [bg, setBg] = useState<string>(STORY_TEXT_BACKGROUNDS[0])
   const [uploading, setUploading] = useState(false)
   const imageRef = useRef<HTMLInputElement>(null)
@@ -49,7 +52,7 @@ export function StoryCreateDialog({ open, onOpenChange, onCreated }: Props) {
     return result as { imageUrls?: string[]; videoUrls?: string[] }
   }
 
-  async function createStory(body: Record<string, string>) {
+  async function createStory(body: Record<string, unknown>) {
     const res = await authFetch("/stories", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -121,11 +124,51 @@ export function StoryCreateDialog({ open, onOpenChange, onCreated }: Props) {
     }
   }
 
+  async function handlePollSubmit() {
+    const result = toPollInput(pollDraft)
+    if (!result.ok) {
+      toast.error(t(result.error))
+      return
+    }
+    setUploading(true)
+    try {
+      // The API ties a story poll's end to the story's own 24h expiry.
+      await createStory({ poll: { question: result.poll.question, options: result.poll.options }, backgroundColor: bg })
+      toast.success(t("stories.created"))
+      onCreated()
+      onOpenChange(false)
+      reset()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("stories.createFail"))
+    } finally {
+      setUploading(false)
+    }
+  }
+
   function reset() {
     setText("")
     setBg(STORY_TEXT_BACKGROUNDS[0])
+    setPollDraft(emptyPollDraft("none"))
     setTab("image")
   }
+
+  const backgroundPicker = (
+    <div className="flex flex-wrap justify-center gap-2">
+      {STORY_TEXT_BACKGROUNDS.map((color) => (
+        <button
+          key={color}
+          type="button"
+          aria-label={color}
+          className={cn(
+            "h-8 w-8 rounded-full ring-2 ring-offset-2 ring-offset-background",
+            bg === color ? "ring-primary" : "ring-transparent"
+          )}
+          style={{ backgroundColor: color }}
+          onClick={() => setBg(color)}
+        />
+      ))}
+    </div>
+  )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -135,7 +178,7 @@ export function StoryCreateDialog({ open, onOpenChange, onCreated }: Props) {
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="image" className="gap-1.5">
               <ImageIcon className="h-4 w-4" />
               {t("stories.photo")}
@@ -147,6 +190,10 @@ export function StoryCreateDialog({ open, onOpenChange, onCreated }: Props) {
             <TabsTrigger value="text" className="gap-1.5">
               <Type className="h-4 w-4" />
               {t("stories.text")}
+            </TabsTrigger>
+            <TabsTrigger value="poll" className="gap-1.5">
+              <BarChart3 className="h-4 w-4" />
+              {t("poll.label")}
             </TabsTrigger>
           </TabsList>
 
@@ -209,25 +256,26 @@ export function StoryCreateDialog({ open, onOpenChange, onCreated }: Props) {
                 className="min-h-[100px] resize-none border-0 bg-transparent text-center text-lg font-medium text-white placeholder:text-white/70 focus-visible:ring-0"
               />
             </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              {STORY_TEXT_BACKGROUNDS.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  aria-label={color}
-                  className={cn(
-                    "h-8 w-8 rounded-full ring-2 ring-offset-2 ring-offset-background",
-                    bg === color ? "ring-primary" : "ring-transparent"
-                  )}
-                  style={{ backgroundColor: color }}
-                  onClick={() => setBg(color)}
-                />
-              ))}
-            </div>
+            {backgroundPicker}
             <Button
               className="w-full rounded-xl"
               disabled={uploading || !text.trim()}
               onClick={() => void handleTextSubmit()}
+            >
+              {uploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {t("stories.publish")}
+            </Button>
+          </TabsContent>
+
+          <TabsContent value="poll" className="mt-4 space-y-3">
+            <div className="rounded-2xl p-3" style={{ backgroundColor: bg }}>
+              <PollComposer value={pollDraft} onChange={setPollDraft} disabled={uploading} hideDuration />
+            </div>
+            {backgroundPicker}
+            <Button
+              className="w-full rounded-xl"
+              disabled={uploading || !pollDraft.question.trim()}
+              onClick={() => void handlePollSubmit()}
             >
               {uploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {t("stories.publish")}

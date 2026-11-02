@@ -1,4 +1,6 @@
-import { IsOptional, IsString, MaxLength } from "class-validator"
+import { Type } from "class-transformer"
+import { IsOptional, IsString, MaxLength, ValidateNested } from "class-validator"
+import { CreatePollDto } from "../../polls/dto/create-poll.dto.js"
 
 export class CreateStoryDto {
   @IsOptional()
@@ -18,4 +20,9 @@ export class CreateStoryDto {
   @IsString()
   @MaxLength(32)
   backgroundColor?: string
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CreatePollDto)
+  poll?: CreatePollDto
 }

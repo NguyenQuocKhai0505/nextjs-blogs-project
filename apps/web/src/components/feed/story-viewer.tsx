@@ -11,8 +11,11 @@ import type { StoryGroup, StoryItem } from "@/lib/types/stories"
 import { useLocale } from "@/lib/i18n/locale-context"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { PollCard } from "@/components/poll/poll-card"
+import { cn } from "@/lib/utils"
 
 const IMAGE_DURATION_MS = 5000
+const POLL_DURATION_MS = 10000
 
 type Props = {
   groups: StoryGroup[]
@@ -36,6 +39,8 @@ export function StoryViewer({
   const [storyIndex, setStoryIndex] = useState(0)
   const [progress, setProgress] = useState(0)
   const [viewersOpen, setViewersOpen] = useState(false)
+  /** Holds the progress timer while the viewer is interacting with a poll. */
+  const [pollHold, setPollHold] = useState(false)
   const [viewers, setViewers] = useState<
     { user: { id: string; name: string; avatarUrl: string | null }; viewedAt: string }[]
   >([])
@@ -138,21 +143,26 @@ export function StoryViewer({
       if (!viewersOpen) setProgress(0)
       return
     }
-    if (viewersOpen) return
+    if (viewersOpen || pollHold) return
 
-    const started = Date.now() - (progressRef.current / 100) * IMAGE_DURATION_MS
+    const duration = story.poll ? POLL_DURATION_MS : IMAGE_DURATION_MS
+    const started = Date.now() - (progressRef.current / 100) * duration
     timerRef.current = setInterval(() => {
       const elapsed = Date.now() - started
-      const pct = Math.min(100, (elapsed / IMAGE_DURATION_MS) * 100)
+      const pct = Math.min(100, (elapsed / duration) * 100)
       setProgress(pct)
-      if (elapsed >= IMAGE_DURATION_MS) {
+      if (elapsed >= duration) {
         clearTimer()
         goNext()
       }
     }, 50)
 
     return clearTimer
-  }, [story, groupIndex, storyIndex, goNext, clearTimer, viewersOpen])
+  }, [story, groupIndex, storyIndex, goNext, clearTimer, viewersOpen, pollHold])
+
+  useEffect(() => {
+    setPollHold(false)
+  }, [story?.id])
 
   async function loadViewers() {
     if (!story) return
@@ -381,6 +391,23 @@ export function StoryViewer({
             className="absolute bottom-0 right-0 top-16 z-20 w-[32%]"
             onClick={goNext}
           />
+
+          {story.poll ? (
+            <div
+              className={cn(
+                "absolute inset-x-6 z-30",
+                story.mediaType === "TEXT" && !story.textContent
+                  ? "top-1/2 -translate-y-1/2"
+                  : "bottom-16"
+              )}
+              onPointerEnter={() => setPollHold(true)}
+              onPointerLeave={() => setPollHold(false)}
+              onFocus={() => setPollHold(true)}
+              onBlur={() => setPollHold(false)}
+            >
+              <PollCard key={story.poll.id} pollId={story.poll.id} variant="story" />
+            </div>
+          ) : null}
 
           {/* Desktop chevrons */}
           {groupIndex > 0 ? (

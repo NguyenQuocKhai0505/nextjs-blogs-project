@@ -1,5 +1,6 @@
 import { Type } from "class-transformer"
-import { IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from "class-validator"
+import { IsInt, IsOptional, IsString, MaxLength, Min, MinLength, ValidateNested } from "class-validator"
+import { CreatePollDto } from "../../polls/dto/create-poll.dto.js"
 
 export class CreateCommentDto {
   @IsString()
@@ -12,4 +13,9 @@ export class CreateCommentDto {
   @IsInt()
   @Min(1)
   parentId?: number
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CreatePollDto)
+  poll?: CreatePollDto
 }

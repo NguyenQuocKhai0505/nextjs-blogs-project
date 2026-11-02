@@ -1,4 +1,6 @@
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-validator"
+import { Type } from "class-transformer"
+import { IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator"
+import { CreatePollDto } from "../../polls/dto/create-poll.dto.js"
 
 export class SendMessageDto {
   @IsInt()
@@ -30,4 +32,9 @@ export class SendMessageDto {
   @Min(1)
   @Max(600)
   audioDurationSec?: number
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CreatePollDto)
+  poll?: CreatePollDto
 }

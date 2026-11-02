@@ -14,6 +14,7 @@ import { CreateCommentDto } from "./dto/create-comment.dto.js"
 import { CreatePostDto } from "./dto/create-post.dto.js"
 import { UpdatePostDto } from "./dto/update-post.dto.js"
 import { extractMentionIds } from "./mentions.js"
+import { buildPollCreate, parsePollEndsAt, pollRefSelect } from "../polls/poll-input.js"
 
 
 function slugify(input: string) {
@@ -28,7 +29,14 @@ function slugify(input: string) {
 const postAuthorCategoryInclude = {
   author: { select: { id: true, name: true, avatarUrl: true } },
   category: { select: { id: true, name: true, slug: true } },
+  poll: pollRefSelect,
 } satisfies Prisma.PostInclude
+
+const commentInclude = {
+  author: { select: { id: true, name: true, avatarUrl: true } },
+  poll: pollRefSelect,
+} satisfies Prisma.CommentInclude
+
 
 @Injectable()
 export class PostsService {
@@ -60,7 +68,7 @@ export class PostsService {
 
   /**
    * Resolves a URL slug unique among all posts.
-   * When `excludePostId` is set, that post’s current row is ignored (safe title edits).
+   * When `excludePostId` is set, that postâ€™s current row is ignored (safe title edits).
    */
   private async resolveUniqueSlug(baseSlug: string, excludePostId?: number): Promise<string> {
     let slug = baseSlug
@@ -157,7 +165,7 @@ export class PostsService {
     if (dto.categoryId != null) {
       await this.assertCategoryExists(dto.categoryId)
     }
-
+    const pollEndsAt = dto.poll ? parsePollEndsAt(dto.poll.endsAt) : null
     const baseSlug = slugify(dto.title)
     const slug = await this.resolveUniqueSlug(baseSlug)
 
@@ -171,6 +179,7 @@ export class PostsService {
         imageUrls: dto.imageUrls ?? null,
         videoUrls: dto.videoUrls ?? null,
         categoryId: dto.categoryId ?? null,
+        ...(dto.poll && { poll: { create: buildPollCreate(userId, dto.poll, pollEndsAt) } }),
       },
       include: postAuthorCategoryInclude,
     })
@@ -355,7 +364,7 @@ export class PostsService {
     }
   }
 
-  /** @deprecated Use getReactionStatus — kept for old clients. */
+  /** @deprecated Use getReactionStatus â€” kept for old clients. */
   async getLikeStatus(postId: number, userId: string) {
     return this.getReactionStatus(postId, userId)
   }
@@ -414,7 +423,7 @@ export class PostsService {
     return this.prisma.comment.findMany({
       where: { postId },
       orderBy: { createdAt: "asc" },
-      include: { author: { select: { id: true, name: true, avatarUrl: true } } },
+      include: commentInclude,
     })
   }
 
@@ -432,6 +441,7 @@ export class PostsService {
         throw new BadRequestException("You can only reply to top-level comments")
       }
     }
+    const pollEndsAt = dto.poll ? parsePollEndsAt(dto.poll.endsAt) : null
     const comment = await this.prisma.$transaction(async (tx) => {
       const comment = await tx.comment.create({
         data: {
@@ -439,8 +449,9 @@ export class PostsService {
           authorId: userId,
           content: text,
           ...(parentId != null ? { parentId } : {}),
+          ...(dto.poll && { poll: { create: buildPollCreate(userId, dto.poll, pollEndsAt) } }),
         },
-        include: { author: { select: { id: true, name: true, avatarUrl: true } } },
+        include: commentInclude,
       })
       await tx.post.update({
         where: { id: postId },

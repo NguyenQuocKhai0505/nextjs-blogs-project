@@ -2,12 +2,15 @@
 
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Image as ImageIcon, Mic, Send, Square, Video as VideoIcon, X } from "lucide-react"
+import { BarChart3, Image as ImageIcon, Mic, Send, Square, Video as VideoIcon, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { apiUrl } from "@/lib/api"
 import { useLocale } from "@/lib/i18n/locale-context"
 import { useVoiceRecorder } from "@/hooks/use-voice-recorder"
 import { toast } from "sonner"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { PollComposer } from "@/components/poll/poll-composer"
+import { emptyPollDraft, toPollInput, type PollDraft, type PollInput } from "@/lib/polls"
 
 type MessageInputProps = {
   onSend: (payload: {
@@ -16,6 +19,7 @@ type MessageInputProps = {
     videoUrl?: string
     audioUrl?: string
     audioDurationSec?: number
+    poll?: PollInput
   }) => void
   disabled?: boolean
 }
@@ -36,6 +40,19 @@ export default function MessageInput({ onSend, disabled }: MessageInputProps) {
   const [value, setValue] = useState("")
   const [pendingMedia, setPendingMedia] = useState<{ type: "image" | "video"; url: string } | null>(null)
   const [uploading, setUploading] = useState(false)
+  const [pollOpen, setPollOpen] = useState(false)
+  const [pollDraft, setPollDraft] = useState<PollDraft>(() => emptyPollDraft())
+
+  const sendPoll = () => {
+    const result = toPollInput(pollDraft)
+    if (!result.ok) {
+      toast.error(t(result.error))
+      return
+    }
+    onSend({ poll: result.poll })
+    setPollOpen(false)
+    setPollDraft(emptyPollDraft())
+  }
 
   const imageInputRef = useRef<HTMLInputElement | null>(null)
   const videoInputRef = useRef<HTMLInputElement | null>(null)
@@ -259,6 +276,18 @@ export default function MessageInput({ onSend, disabled }: MessageInputProps) {
             </Button>
             <Button
               type="button"
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              onClick={() => setPollOpen(true)}
+              disabled={busy || isRecording}
+              aria-label={t("poll.create")}
+              title={t("poll.create")}
+            >
+              <BarChart3 className="h-5 w-5 text-amber-600" />
+            </Button>
+            <Button
+              type="button"
               variant={isRecording ? "destructive" : "ghost"}
               size="icon"
               className="rounded-full"
@@ -294,6 +323,19 @@ export default function MessageInput({ onSend, disabled }: MessageInputProps) {
           </Button>
         </div>
       </div>
+
+      <Dialog open={pollOpen} onOpenChange={setPollOpen}>
+        <DialogContent className="max-w-md rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>{t("poll.create")}</DialogTitle>
+          </DialogHeader>
+          <PollComposer value={pollDraft} onChange={setPollDraft} />
+          <Button type="button" className="w-full rounded-xl" onClick={sendPoll} disabled={!pollDraft.question.trim()}>
+            <BarChart3 className="mr-2 h-4 w-4" />
+            {t("poll.send")}
+          </Button>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

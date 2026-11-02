@@ -41,6 +41,7 @@ async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
     slug: post.slug,
     imageUrls: post.imageUrls ?? null,
     videoUrls: post.videoUrls ?? null,
+    poll: post.poll ?? null,
     categoryId: post.categoryId ?? null,
     category:
       post.category && typeof post.category === "object"

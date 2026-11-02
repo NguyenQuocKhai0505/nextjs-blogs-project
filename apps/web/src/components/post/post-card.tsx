@@ -27,6 +27,7 @@ import { ReactionPicker } from "@/components/post/reaction-picker"
 import { SaveButton } from "@/components/post/save-button"
 import { ShareButton } from "@/components/post/share-button"
 import { ReportDialog } from "@/components/post/report-dialog"
+import { PollCard } from "@/components/poll/poll-card"
 
 function parseMediaField(media?: string | string[] | null): string[] {
   if (!media) return []
@@ -389,6 +390,12 @@ function PostCard({ post, viewerId = null, viewerRole = null }: PostCardProps) {
               {post.description}
             </p>
           ) : null}
+        </div>
+      ) : null}
+
+      {post.poll ? (
+        <div className="px-3 pb-3 sm:px-4">
+          <PollCard pollId={post.poll.id} />
         </div>
       ) : null}
 

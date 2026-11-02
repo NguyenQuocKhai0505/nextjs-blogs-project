@@ -16,5 +16,9 @@ export class ChatEvents {
   messageRevoked(conversationId: number, payload: unknown) {
     this.io?.to(`conv:${conversationId}`).emit("message:revoked", payload)
   }
+
+  pollUpdated(conversationId: number, payload: unknown) {
+    this.io?.to(`conv:${conversationId}`).emit("poll:updated", payload)
+  }
 }
 

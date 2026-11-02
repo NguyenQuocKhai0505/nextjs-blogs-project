@@ -8,14 +8,21 @@ import { ConversationKind, Prisma } from "@prisma/client"
 import { PrismaService } from "../prisma/prisma.service.js"
 import { areMutualFriends, getMutualFriendIds } from "../users/follow.helpers.js"
 import { ChatEvents } from "./chat.events.js"
+import type { CreatePollDto } from "../polls/dto/create-poll.dto.js"
+import { buildPollCreate, parsePollEndsAt, pollRefSelect } from "../polls/poll-input.js"
 
 /** Sender can recall within this window (WhatsApp-style). */
 const RECALL_WINDOW_MS = 15 * 60 * 1000
 
+const messageInclude = {
+  sender: { select: { id: true, name: true, avatarUrl: true } },
+  poll: pollRefSelect,
+}
+
 const lastMessageInclude = {
   orderBy: { createdAt: "desc" as const },
   take: 1,
-  include: { sender: { select: { id: true, name: true, avatarUrl: true } } },
+  include: messageInclude,
 }
 
 @Injectable()
@@ -70,6 +77,7 @@ export class ChatService {
         audioDurationSec: number | null
         revokedAt: Date | null
         createdAt: Date
+        poll: { id: number; question: string } | null
       } | null
     }> = []
 
@@ -87,6 +95,7 @@ export class ChatService {
             audioDurationSec: lastMessage.audioDurationSec,
             revokedAt: lastMessage.revokedAt ?? null,
             createdAt: lastMessage.createdAt,
+            poll: lastMessage.poll ?? null,
           }
         : null
 
@@ -338,17 +347,20 @@ export class ChatService {
     }
     await this.assertCanAccessConversation(userId, msg.conversationId)
 
-    const updated = await this.prisma.message.update({
-      where: { id: messageId },
-      data: {
-        revokedAt: new Date(),
-        content: null,
-        imageUrl: null,
-        videoUrl: null,
-        audioUrl: null,
-        audioDurationSec: null,
-      },
-      include: { sender: { select: { id: true, name: true, avatarUrl: true } } },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.poll.deleteMany({ where: { messageId } })
+      return tx.message.update({
+        where: { id: messageId },
+        data: {
+          revokedAt: new Date(),
+          content: null,
+          imageUrl: null,
+          videoUrl: null,
+          audioUrl: null,
+          audioDurationSec: null,
+        },
+        include: messageInclude,
+      })
     })
 
     await this.prisma.conversation.update({
@@ -393,7 +405,7 @@ export class ChatService {
     })
   }
 
-  private async assertCanAccessConversation(userId: string, conversationId: number) {
+  async assertCanAccessConversation(userId: string, conversationId: number) {
     const conv = await this.prisma.conversation.findUnique({
       where: { id: conversationId },
       select: { id: true, kind: true, user1Id: true, user2Id: true },
@@ -431,7 +443,7 @@ export class ChatService {
     return this.prisma.message.findMany({
       where: { conversationId },
       orderBy: { createdAt: "asc" },
-      include: { sender: { select: { id: true, name: true, avatarUrl: true } } },
+      include: messageInclude,
     })
   }
 
@@ -444,9 +456,11 @@ export class ChatService {
       videoUrl?: string
       audioUrl?: string
       audioDurationSec?: number
+      poll?: CreatePollDto
     }
   ) {
     await this.assertCanAccessConversation(userId, input.conversationId)
+    const pollEndsAt = input.poll ? parsePollEndsAt(input.poll.endsAt) : null
 
     const msg = await this.prisma.message.create({
       data: {
@@ -457,8 +471,9 @@ export class ChatService {
         videoUrl: input.videoUrl ?? null,
         audioUrl: input.audioUrl ?? null,
         audioDurationSec: input.audioDurationSec ?? null,
+        ...(input.poll && { poll: { create: buildPollCreate(userId, input.poll, pollEndsAt) } }),
       },
-      include: { sender: { select: { id: true, name: true, avatarUrl: true } } },
+      include: messageInclude,
     })
 
     await this.prisma.conversation.update({

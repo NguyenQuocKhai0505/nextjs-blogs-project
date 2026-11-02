@@ -20,6 +20,8 @@ import { formatDate } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import CommentThread from "@/components/post/comment-thread"
 import { MentionText } from "@/components/post/mention-text"
+import { PollCard } from "@/components/poll/poll-card"
+import type { PollRef } from "@/lib/polls"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,6 +38,7 @@ export type PostDetailPayload = {
   slug: string
   imageUrls: string | null
   videoUrls: string | null
+  poll?: PollRef | null
   categoryId: number | null
   category: { id: number; name: string; slug: string } | null
   likeCount: number
@@ -261,6 +264,8 @@ export default function PostDetailClient({
       <div className="whitespace-pre-wrap rounded-2xl border bg-card p-4 text-[15px] leading-relaxed">
         <MentionText text={post.content} />
       </div>
+
+      {post.poll ? <PollCard pollId={post.poll.id} /> : null}
 
       <div className="flex flex-wrap items-center gap-4 border-y border-border/60 py-4">
         <ReactionPicker

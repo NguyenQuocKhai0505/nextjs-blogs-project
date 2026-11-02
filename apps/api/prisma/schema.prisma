@@ -109,6 +109,8 @@ model User {
   sessions             Session[]
   postLikes            PostLike[]
   comments             Comment[]
+  pollVotes            PollVote[]
+  polls                Poll[]
   following            Follow[]       @relation("UserFollowing")
   followers            Follow[]       @relation("UserFollowers")
   conversationMembers     ConversationMember[]
@@ -192,11 +194,61 @@ model Post {
   comments     Comment[]
   savedPosts   SavedPost[]
   reposts      PostRepost[]
+  poll         Poll?
   categoryId Int?      @map("category_id")
   category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@index([categoryId], map: "posts_category_id_idx")
   @@map("posts")
+}
+model Poll {
+  id        Int          @id @default(autoincrement())
+  postId    Int?         @unique @map("post_id")
+  commentId Int?         @unique @map("comment_id")
+  storyId   Int?         @unique @map("story_id")
+  messageId Int?         @unique @map("message_id")
+  creatorId String       @map("creator_id") @db.VarChar(255)
+  question  String       @db.VarChar(200)
+  endsAt    DateTime?    @map("ends_at")
+  createdAt DateTime     @default(now()) @map("created_at")
+  post      Post?        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   Comment?     @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  story     Story?       @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  message   Message?     @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  creator   User         @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  options   PollOption[]
+  votes     PollVote[]
+
+  @@index([creatorId])
+  @@map("polls")
+}
+
+model PollOption {
+  id        Int        @id @default(autoincrement())
+  pollId    Int        @map("poll_id")
+  text      String     @db.VarChar(80)
+  position  Int
+  voteCount Int        @default(0) @map("vote_count")
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes     PollVote[]
+
+  @@index([pollId])
+  @@map("poll_options")
+}
+
+model PollVote {
+  id        Int        @id @default(autoincrement())
+  pollId    Int        @map("poll_id")
+  optionId  Int        @map("option_id")
+  userId    String     @map("user_id") @db.VarChar(255)
+  createdAt DateTime   @default(now()) @map("created_at")
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option    PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId], map: "poll_votes_poll_user_unique")
+  @@index([optionId])
+  @@map("poll_votes")
 }
 
 model PostLike {
@@ -223,6 +275,7 @@ model Comment {
   author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
   parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies   Comment[] @relation("CommentReplies")
+  poll      Poll?
 
   @@index([parentId], map: "comments_parent_id_idx")
   @@map("comments")
@@ -302,6 +355,7 @@ model Message {
   createdAt      DateTime     @default(now()) @map("created_at")
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender         User         @relation(fields: [senderId], references: [id])
+  poll           Poll?
 
   @@map("messages")
 }
@@ -370,6 +424,7 @@ model Story {
   createdAt       DateTime       @default(now()) @map("created_at")
   author          User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
   views           StoryView[]
+  poll            Poll?
 
   @@index([authorId, expiresAt], map: "stories_author_expires_idx")
   @@index([expiresAt], map: "stories_expires_idx")

@@ -7,6 +7,7 @@ import {
 import { StoryMediaType } from "@prisma/client"
 import { PrismaService } from "../prisma/prisma.service.js"
 import { CreateStoryDto } from "./dto/create-story.dto.js"
+import { buildPollCreate, pollRefSelect } from "../polls/poll-input.js"
 
 const STORY_TTL_MS = 24 * 60 * 60 * 1000
 
@@ -33,6 +34,7 @@ type StoryItem = {
   createdAt: string
   expiresAt: string
   viewed: boolean
+  poll: { id: number; question: string } | null
 }
 
 @Injectable()
@@ -54,6 +56,7 @@ export class StoriesService {
       createdAt: Date
       expiresAt: Date
       views?: { id: number }[]
+      poll?: { id: number; question: string } | null
     },
     viewerId?: string
   ): StoryItem {
@@ -69,6 +72,7 @@ export class StoriesService {
       createdAt: row.createdAt.toISOString(),
       expiresAt: row.expiresAt.toISOString(),
       viewed,
+      poll: row.poll ?? null,
     }
   }
 
@@ -83,15 +87,16 @@ export class StoriesService {
       mediaType = StoryMediaType.VIDEO
     } else if (imageUrl) {
       mediaType = StoryMediaType.IMAGE
-    } else if (textContent) {
+    } else if (textContent || dto.poll) {
       mediaType = StoryMediaType.TEXT
       if (backgroundColor && !TEXT_BACKGROUNDS.has(backgroundColor.toLowerCase())) {
         throw new BadRequestException("Invalid background color")
       }
     } else {
-      throw new BadRequestException("Story must include an image, video, or text")
+      throw new BadRequestException("Story must include an image, video, text, or poll")
     }
 
+    const expiresAt = this.storyExpiresAt()
     const story = await this.prisma.story.create({
       data: {
         authorId: userId,
@@ -100,10 +105,13 @@ export class StoriesService {
         videoUrl,
         textContent,
         backgroundColor: mediaType === StoryMediaType.TEXT ? backgroundColor ?? "#6366f1" : null,
-        expiresAt: this.storyExpiresAt(),
+        expiresAt,
+        // A story poll lives exactly as long as the story.
+        ...(dto.poll && { poll: { create: buildPollCreate(userId, dto.poll, expiresAt) } }),
       },
       include: {
         author: { select: { id: true, name: true, avatarUrl: true } },
+        poll: pollRefSelect,
       },
     })
 
@@ -136,6 +144,7 @@ export class StoriesService {
         views: viewerId
           ? { where: { viewerId }, select: { id: true } }
           : false,
+        poll: pollRefSelect,
       },
       orderBy: [{ authorId: "asc" }, { createdAt: "asc" }],
     })
