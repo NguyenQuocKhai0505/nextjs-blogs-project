@@ -16,6 +16,7 @@ enum NotificationType{
   POST_LIKED
   POST_COMMENTED 
   FOLLOWED
+  MENTIONED
   SYSTEM
 }
 
@@ -25,6 +26,7 @@ enum NotificationTargetKind{
   user
   system
 }
+
 
 enum ConversationKind {
   DIRECT

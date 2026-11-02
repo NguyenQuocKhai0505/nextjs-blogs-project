@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Logger
 } from "@nestjs/common"
 import type { Prisma } from "@prisma/client"
 import { ReactionType, UserRole } from "@prisma/client"
@@ -12,6 +13,8 @@ import { NotificationsService } from "../notifications/notifications.service.js"
 import { CreateCommentDto } from "./dto/create-comment.dto.js"
 import { CreatePostDto } from "./dto/create-post.dto.js"
 import { UpdatePostDto } from "./dto/update-post.dto.js"
+import { extractMentionIds } from "./mentions.js"
+
 
 function slugify(input: string) {
   return input
@@ -29,6 +32,7 @@ const postAuthorCategoryInclude = {
 
 @Injectable()
 export class PostsService {
+  private readonly logger = new Logger(PostsService.name)
   constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
@@ -157,7 +161,7 @@ export class PostsService {
     const baseSlug = slugify(dto.title)
     const slug = await this.resolveUniqueSlug(baseSlug)
 
-    return this.prisma.post.create({
+    const post = await this.prisma.post.create({
       data: {
         title: dto.title,
         description: dto.description,
@@ -170,6 +174,11 @@ export class PostsService {
       },
       include: postAuthorCategoryInclude,
     })
+    
+    void this.notifyMentions(post.content, userId, post).catch((err) =>
+      this.logger.warn(`Mention notify failed for post ${post.id}: ${err}`)
+    )
+    return post
   }
 
   async update(userId: string, id: number, dto: UpdatePostDto) {
@@ -202,11 +211,19 @@ export class PostsService {
       data.slug = await this.resolveUniqueSlug(baseSlug, id)
     }
 
-    return this.prisma.post.update({
+    const updated = await this.prisma.post.update({
       where: { id },
       data,
       include: postAuthorCategoryInclude,
     })
+    if (dto.content !== undefined) {
+      void this.notifyMentions(updated.content, userId, updated, {
+        skipIds: extractMentionIds(post.content),
+      }).catch((err) =>
+        this.logger.warn(`Mention notify failed for post ${updated.id}: ${err}`)
+      )
+    }
+    return updated
   }
 
   async remove(userId: string, id: number) {
@@ -250,6 +267,40 @@ export class PostsService {
       likeCount: reactionCount,
     }
   }
+  private async notifyMentions(
+    text: string,
+    actorId: string,
+    post: {id: number, authorId: string, slug: string, title: string},
+    opts: { commentId?: number; skipIds?: string[] } = {}
+  ){
+    const skip = new Set([actorId, ...(opts.skipIds ?? [])])
+    const ids = extractMentionIds(text).filter((id) => !skip.has(id))
+    if(ids.length === 0) return 
+
+    const users = await this.prisma.user.findMany({
+      where: {id : {in: ids}},
+      select: {id: true}
+    })
+
+    for(const user of users){
+      const created = await this.notifications.createOrAggregate({
+        recipientId: user.id,
+        actorId,
+        type: "MENTIONED",
+        targetKind: opts.commentId ? "comment" : "post",
+        targetId: String(opts.commentId ?? post.id),
+        targetSlug: post.slug,
+        meta: {
+          postTitle: post.title,
+          ...(opts.commentId ? {commentId: opts.commentId} : {}),
+        }
+      })
+      if(created?.notif){
+        this.notifGateway.emitNewNotification(user.id, created.notif)
+        this.notifGateway.emitUnreadCount(user.id, created.unread)
+      }
+    }
+  } 
 
   private async notifyPostLiked(
     post: { id: number; authorId: string; slug: string; title: string },
@@ -411,6 +462,13 @@ export class PostsService {
       this.notifGateway.emitNewNotification(post.authorId, created.notif)
       this.notifGateway.emitUnreadCount(post.authorId, created.unread)
     }
+
+    void this.notifyMentions(text, userId, post, {
+      commentId: comment.id,
+      skipIds: [post.authorId],
+    }).catch((err) =>
+      this.logger.warn(`Mention notify failed for comment ${comment.id}: ${err}`)
+    )
 
     return comment
   }

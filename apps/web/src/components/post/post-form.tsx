@@ -4,7 +4,7 @@ import { Label } from "@/components/ui/label"
 import { z } from "zod"
 import { Input } from "../ui/input"
 import { Button } from "../ui/button"
-import { useForm } from "react-hook-form"
+import { Controller, useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useTransition } from "react"
 import { toast } from "sonner"
@@ -22,6 +22,8 @@ import { PostVideo } from "@/components/media/post-video"
 import { isEmbedProviderUrl } from "@/lib/embed-video"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useLocale } from "@/lib/i18n/locale-context"
+import { extractMentions, serializeMentions, stripMentions, type MentionUser } from "@/lib/mentions"
+import { MentionTextarea } from "@/components/post/mention-textarea"
 
 //post form schema for validation
 const postSchema = z.object({
@@ -83,7 +85,10 @@ function PostForm({ post, mode = "create" }: PostFormProps){
     const [viewerRole, setViewerRole] = useState<"USER" | "ADMIN" | null>(null)
     const isAdmin = viewerRole === "ADMIN"
     const fileInputRef = useRef<HTMLInputElement>(null)
-    const { register, handleSubmit, setValue, formState: { errors } } = useForm<
+    const [contentMentions, setContentMentions] = useState<MentionUser[]>(() =>
+      extractMentions(post?.content ?? "")
+    )
+    const { register, handleSubmit, setValue, control, formState: { errors } } = useForm<
       PostFormInput,
       unknown,
       PostFormOutput
@@ -92,7 +97,7 @@ function PostForm({ post, mode = "create" }: PostFormProps){
         defaultValues:{
             title: post?.title || "",
             description: post?.description || "",
-            content: post?.content || "",
+            content: stripMentions(post?.content || ""),
             categoryId:
               post?.categoryId != null && post.categoryId > 0
                 ? String(post.categoryId)
@@ -277,7 +282,7 @@ function PostForm({ post, mode = "create" }: PostFormProps){
                 const payload = {
                     title: data.title,
                     description: data.description,
-                    content: data.content,
+                    content: serializeMentions(data.content, contentMentions),
                     categoryId: data.categoryId,
                     imageUrls: imageUrls.length ? JSON.stringify(imageUrls) : null,
                     videoUrls: videoUrls.length ? JSON.stringify(videoUrls) : null,
@@ -642,13 +647,25 @@ function PostForm({ post, mode = "create" }: PostFormProps){
             {/* Content */}
             <div className="space-y-2">
                 <Label htmlFor="content">Content</Label>
-                <textarea
-                    id="content"
-                    placeholder="Enter post content"
-                    className="w-full border rounded p-2 min-h-[250px] resize-none"
-                    rows={3}
-                    {...register("content")}
-                    disabled={isPending}
+                <Controller
+                    name="content"
+                    control={control}
+                    render={({ field }) => (
+                        <MentionTextarea
+                            id="content"
+                            ref={field.ref}
+                            name={field.name}
+                            placeholder="Enter post content (type @ to mention)"
+                            className="w-full border rounded p-2 min-h-[250px] resize-none"
+                            rows={3}
+                            value={field.value ?? ""}
+                            onChange={field.onChange}
+                            onBlur={field.onBlur}
+                            mentions={contentMentions}
+                            onMentionsChange={setContentMentions}
+                            disabled={isPending}
+                        />
+                    )}
                 />
                 {
                     errors?.content && 

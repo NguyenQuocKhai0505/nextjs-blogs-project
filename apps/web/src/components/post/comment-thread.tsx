@@ -12,7 +12,10 @@ import { apiUrl } from "@/lib/api"
 import { authFetch } from "@/lib/auth-fetch"
 import { getAccessToken } from "@/lib/token"
 import { formatDate, cn } from "@/lib/utils"
+import { serializeMentions, type MentionUser } from "@/lib/mentions"
 import { Button } from "@/components/ui/button"
+import { MentionText } from "@/components/post/mention-text"
+import { MentionTextarea } from "@/components/post/mention-textarea"
 
 export type ApiComment = {
   id: number
@@ -74,6 +77,7 @@ export default function CommentThread({
   const [flat, setFlat] = useState<ApiComment[]>([])
   const [loading, setLoading] = useState(true)
   const [topText, setTopText] = useState("")
+  const [topMentions, setTopMentions] = useState<MentionUser[]>([])
   const [topSubmitting, setTopSubmitting] = useState(false)
 
   const loadComments = useCallback(async () => {
@@ -99,6 +103,14 @@ export default function CommentThread({
   useEffect(() => {
     onTotalChange?.(flat.length)
   }, [flat.length, onTotalChange])
+
+  // Comments load after the page, so the browser can't jump to #comment-<id> by itself.
+  useEffect(() => {
+    if (loading) return
+    const hash = window.location.hash
+    if (!hash.startsWith("#comment-")) return
+    document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "center" })
+  }, [loading])
 
   const tree = useMemo(() => buildTree(flat), [flat])
 
@@ -130,9 +142,10 @@ export default function CommentThread({
     if (!text) return
     setTopSubmitting(true)
     try {
-      const row = await postComment(text, null)
+      const row = await postComment(serializeMentions(text, topMentions), null)
       setFlat((prev) => [...prev, row])
       setTopText("")
+      setTopMentions([])
       toast.success("Comment added")
     } catch {
       toast.error("Could not post comment.")
@@ -168,10 +181,12 @@ export default function CommentThread({
       {showHeading ? <h2 className="text-lg font-semibold">Comments</h2> : null}
 
       <form onSubmit={(e) => void onSubmitTop(e)} className="space-y-2">
-        <textarea
-          placeholder={getAccessToken() ? "Write a comment…" : "Sign in to comment…"}
+        <MentionTextarea
+          placeholder={getAccessToken() ? "Write a comment… (type @ to mention)" : "Sign in to comment…"}
           value={topText}
-          onChange={(e) => setTopText(e.target.value)}
+          onChange={setTopText}
+          mentions={topMentions}
+          onMentionsChange={setTopMentions}
           rows={3}
           disabled={topSubmitting}
           className={cn(
@@ -228,6 +243,7 @@ function CommentBranch({
 }) {
   const [replyOpen, setReplyOpen] = useState(false)
   const [replyText, setReplyText] = useState("")
+  const [replyMentions, setReplyMentions] = useState<MentionUser[]>([])
   const [replyBusy, setReplyBusy] = useState(false)
 
   const onReplySubmit = async (e: React.FormEvent) => {
@@ -241,9 +257,10 @@ function CommentBranch({
     }
     setReplyBusy(true)
     try {
-      const row = await postComment(text, node.id)
+      const row = await postComment(serializeMentions(text, replyMentions), node.id)
       onPosted(row)
       setReplyText("")
+      setReplyMentions([])
       setReplyOpen(false)
       toast.success("Reply posted")
     } catch {
@@ -256,7 +273,13 @@ function CommentBranch({
   const showReply = depth === 0
 
   return (
-    <div className={cn("rounded-xl border bg-card/40", depth > 0 && "ml-4 border-l-2 border-l-border pl-3")}>
+    <div
+      id={`comment-${node.id}`}
+      className={cn(
+        "scroll-mt-24 rounded-xl border bg-card/40 target:ring-2 target:ring-primary/60",
+        depth > 0 && "ml-4 border-l-2 border-l-border pl-3"
+      )}
+    >
       <div className="flex gap-3 p-3">
         <Link
           href={`/profile/${node.author.id}`}
@@ -291,7 +314,9 @@ function CommentBranch({
               </Button>
             ) : null}
           </div>
-          <p className="mt-2 whitespace-pre-wrap text-sm">{node.content}</p>
+          <p className="mt-2 whitespace-pre-wrap text-sm">
+            <MentionText text={node.content} />
+          </p>
           {showReply ? (
             <div className="mt-2">
               {!replyOpen ? (
@@ -300,10 +325,12 @@ function CommentBranch({
                 </Button>
               ) : (
                 <form onSubmit={(e) => void onReplySubmit(e)} className="mt-2 space-y-2">
-                  <textarea
+                  <MentionTextarea
                     placeholder={`Reply to ${node.author.name}…`}
                     value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
+                    onChange={setReplyText}
+                    mentions={replyMentions}
+                    onMentionsChange={setReplyMentions}
                     rows={2}
                     disabled={replyBusy}
                     className={cn(
@@ -323,6 +350,7 @@ function CommentBranch({
                       onClick={() => {
                         setReplyOpen(false)
                         setReplyText("")
+                        setReplyMentions([])
                       }}
                     >
                       Cancel

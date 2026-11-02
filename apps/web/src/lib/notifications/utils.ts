@@ -8,6 +8,7 @@ export type AppNotificationType =
   | "POST_LIKED"
   | "POST_COMMENTED"
   | "FOLLOWED"
+  | "MENTIONED"
   | "SYSTEM"
 
 export type AppNotificationTargetKind = "post" | "comment" | "user" | "system"
@@ -77,12 +78,21 @@ export function getNotificationText(notification: AppNotification): string {
     notification.actorCount > 1
       ? `${primary?.name ?? "Someone"} and ${notification.actorCount - 1} others`
       : (primary?.name ?? "Someone")
+  if (notification.type === "MENTIONED") {
+    const where = notification.targetKind === "comment" ? "in a comment" : "in a post"
+    const title = notification.meta?.postTitle
+    return `${who} mentioned you ${where}${title ? `: "${title}"` : ""}`
+  }
   const actionText = notificationCopy[notification.type] ?? "triggered an activity"
   return `${who} ${actionText}`
 }
 
-/** Navigate to the actor's profile (who performed the action). */
+/** Mentions open the post; other types open the actor's profile. */
 export function getNotificationNavigatePath(notification: AppNotification): string {
+  if (notification.type === "MENTIONED" && notification.targetSlug) {
+    const hash = notification.targetKind === "comment" ? `#comment-${notification.targetId}` : ""
+    return `/post/${notification.targetSlug}${hash}`
+  }
   const actor = getPrimaryActor(notification)
   if (actor?.id) return `/profile/${actor.id}`
   if (notification.targetKind === "post" && notification.targetSlug) {
@@ -105,6 +115,9 @@ export function getNotificationToastPayload(notification: AppNotification): Noti
     case "FOLLOWED":
       description = "View their profile."
       break
+    case "MENTIONED":
+      description = "Open the post to see where you were mentioned."
+      break
     default:
       description = "See more details inside the app."
   }
@@ -115,6 +128,6 @@ export function getNotificationToastPayload(notification: AppNotification): Noti
     title: base,
     description,
     actionPath,
-    actionLabel: "View profile",
+    actionLabel: notification.type === "MENTIONED" ? "View post" : "View profile",
   }
 }

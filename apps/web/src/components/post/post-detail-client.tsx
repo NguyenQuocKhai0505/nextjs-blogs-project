@@ -19,6 +19,7 @@ import { getAccessToken } from "@/lib/token"
 import { formatDate } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import CommentThread from "@/components/post/comment-thread"
+import { MentionText } from "@/components/post/mention-text"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -258,7 +259,7 @@ export default function PostDetailClient({
       ) : null}
 
       <div className="whitespace-pre-wrap rounded-2xl border bg-card p-4 text-[15px] leading-relaxed">
-        {post.content}
+        <MentionText text={post.content} />
       </div>
 
       <div className="flex flex-wrap items-center gap-4 border-y border-border/60 py-4">
