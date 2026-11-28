@@ -1,1 +1,0 @@
-ALTER TABLE "posts" ADD COLUMN "video_urls" text;
