@@ -12,11 +12,12 @@
     "build:web": "npm run build -w apps/web",
     "build:api": "npm run build -w apps/api",
     "build:admin": "npm run build -w apps/admin",
-    "build": "npm run build:web && npm run build:api",
+    "build": "npm run build:web && npm run build:api && npm run build:admin",
     "lint:web": "npm run lint -w apps/web",
     "lint:api": "npm run lint -w apps/api",
     "lint:admin": "npm run lint -w apps/admin",
-    "lint": "npm run lint:web && npm run lint:api"
+    "lint": "npm run lint:web && npm run lint:api && npm run lint:admin",
+    "typecheck": "npm run typecheck -w apps/api"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

@@ -99,10 +99,12 @@ Alternative: Root Directory `apps/api` with `npm ci` only if dependency install 
 
 | Variable | Meaning |
 |----------|---------|
-| `DATABASE_URL` | Postgres URL |
-| `JWT_ACCESS_SECRET` | Long random secret |
-| `JWT_SOCKET_SECRET` | Different secret for socket tokens |
-| `WEB_URL` | Frontend Vercel origin (no trailing slash), e.g. `https://ksocial.vercel.app` |
+| `DATABASE_URL` | Postgres URL (**required**: the API refuses to start without it) |
+| `JWT_ACCESS_SECRET` | Long random secret (**required**) |
+| `JWT_SOCKET_SECRET` | Different secret for socket tokens (**required**) |
+| `WEB_URL` | Frontend Vercel origin (no trailing slash), e.g. `https://ksocial.vercel.app`. Also allows that project's preview deploys (`ksocial-*.vercel.app`) |
+| `ADMIN_URL` | Admin console origin, if deployed |
+| `VERCEL_PROJECT_PREFIX` | Optional: override the preview-deploy prefix when it differs from `WEB_URL` |
 | `CLOUDINARY_*` | Required if you use API uploads |
 | `GOOGLE_*` / `WEB_AUTH_CALLBACK_URL` | Only if Google OAuth is enabled |
 
@@ -125,6 +127,7 @@ Health: `https://ksocial-api.onrender.com/v1/health`
 | Variable | Value |
 |----------|--------|
 | `NEXT_PUBLIC_API_URL` | `https://<render-service>.onrender.com/v1` |
+| `NEXT_PUBLIC_ADMIN_URL` | Optional: admin console URL; the avatar menu's admin links are hidden without it |
 
 5. Deploy → copy the Vercel URL (e.g. `https://ksocial.vercel.app`).
 
