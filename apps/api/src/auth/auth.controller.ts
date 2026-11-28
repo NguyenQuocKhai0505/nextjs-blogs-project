@@ -148,7 +148,8 @@ export class AuthController {
     )
     const redirectUrl =
       process.env.WEB_AUTH_CALLBACK_URL ?? "http://localhost:3000/auth/callback"
-    return res.redirect(`${redirectUrl}?token=${encodeURIComponent(accessToken)}`)
+    // Fragment, not query: the token never reaches server logs, proxies or Referer headers.
+    return res.redirect(`${redirectUrl}#token=${encodeURIComponent(accessToken)}`)
   }
 
 }

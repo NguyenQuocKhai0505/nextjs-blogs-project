@@ -22,25 +22,58 @@ function collectAllowedOrigins(): Set<string> {
   return allowed
 }
 
+/**
+ * Vercel preview URLs look like `<project>-<hash>-<scope>.vercel.app` or
+ * `<project>-git-<branch>-<scope>.vercel.app`. Only previews of *our* project
+ * are allowed — not every site hosted on vercel.app.
+ *
+ * The project prefix comes from VERCEL_PROJECT_PREFIX, or is derived from
+ * WEB_URL when that is a `*.vercel.app` host (e.g. ksocial.vercel.app → "ksocial-").
+ */
+function vercelPreviewPrefix(): string | null {
+  const explicit = process.env.VERCEL_PROJECT_PREFIX?.trim()
+  if (explicit) return explicit.endsWith("-") ? explicit : `${explicit}-`
+
+  const webUrl = process.env.WEB_URL?.trim()
+  if (!webUrl) return null
+  try {
+    const host = new URL(webUrl).hostname
+    if (!host.endsWith(".vercel.app")) return null
+    return `${host.slice(0, -".vercel.app".length)}-`
+  } catch {
+    return null
+  }
+}
+
 function isVercelPreviewOrigin(origin: string): boolean {
+  const prefix = vercelPreviewPrefix()
+  if (!prefix) return false
   try {
     const host = new URL(origin).hostname
-    return host === "vercel.app" || host.endsWith(".vercel.app")
+    return host.endsWith(".vercel.app") && host.startsWith(prefix)
   } catch {
     return false
   }
 }
 
-export function buildCorsOptions(): CorsOptions {
-  const allowed = collectAllowedOrigins()
+/** Shared by REST CORS and the Socket.IO gateways. Reads env on every call. */
+export function isAllowedOrigin(origin: string | undefined): boolean {
+  if (!origin) return true
+  return collectAllowedOrigins().has(origin) || isVercelPreviewOrigin(origin)
+}
 
+/** Socket.IO `cors.origin` callback; evaluated per handshake, after .env is loaded. */
+export function socketCorsOrigin(
+  origin: string | undefined,
+  callback: (err: Error | null, allow?: boolean) => void
+) {
+  callback(null, isAllowedOrigin(origin))
+}
+
+export function buildCorsOptions(): CorsOptions {
   return {
     origin: (origin, callback) => {
-      if (!origin) {
-        callback(null, true)
-        return
-      }
-      if (allowed.has(origin) || isVercelPreviewOrigin(origin)) {
+      if (isAllowedOrigin(origin)) {
         callback(null, true)
         return
       }

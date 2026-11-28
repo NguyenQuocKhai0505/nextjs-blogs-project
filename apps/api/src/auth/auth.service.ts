@@ -10,6 +10,7 @@ import { ChangePasswordDto, ConfirmChangePasswordDto } from "./dto/change-passwo
 import { MailService } from "../mail/email.service.js"
 import { ForgotPasswordDto, ResetPasswordDto } from "./dto/forgot-password.dto.js"
 import type { SessionMeta } from "./session-meta.js"
+import { requireEnv } from "../common/env.js"
 import { SessionsService } from "../sessions/session.service.js"
 import { describeUserAgent } from "./user-agent.js"
 import { LoginTwoFactorDto } from "./dto/login-two-factor.dto.js"
@@ -92,12 +93,12 @@ export class AuthService {
       ) ?? null
     if (!account) {
       throw new UnauthorizedException(
-        "This account has no password login. Use Google/Facebook, or contact support."
+        "This account has no password login. Use Google sign-in, or contact support."
       )
     }
     if (!account.password) {
       throw new UnauthorizedException(
-        "Password login not available for this account. Use Google/Facebook login."
+        "Password login not available for this account. Use Google sign-in."
       )
     }
 
@@ -130,7 +131,7 @@ export class AuthService {
     })
     if (!account?.password) {
       throw new BadRequestException(
-        "This account has no password login. Use Google/Facebook."
+        "This account has no password login. Use Google sign-in."
       )
     }
 
@@ -144,7 +145,7 @@ export class AuthService {
       throw new BadRequestException("User email not found")
     }
 
-    const otp = String(Math.floor(100000 + Math.random() * 900000))
+    const otp = String(randomInt(100000, 1000000))
     const codeHash = await bcrypt.hash(otp, 10)
     const pendingPasswordHash = await bcrypt.hash(dto.newPassword, 10)
 
@@ -202,7 +203,7 @@ export class AuthService {
     })
     if (!account) {
       throw new BadRequestException(
-        "This account has no password login. Use Google/Facebook."
+        "This account has no password login. Use Google sign-in."
       )
     }
 
@@ -243,7 +244,7 @@ export class AuthService {
     const account = await this.prisma.account.findFirst({where:{userId: user.id, providerId: "credentials"}})
     if(!account) return response 
 
-    const otp = String(Math.floor(100000 + Math.random()*900000))
+    const otp = String(randomInt(100000, 1000000))
     const codeHash = await bcrypt.hash(otp,10)
 
     await this.prisma.passwordOtp.updateMany({
@@ -335,7 +336,7 @@ export class AuthService {
       token: this.jwt.sign(
         { sub: userId, typ: "socket" },
         {
-          secret: process.env.JWT_SOCKET_SECRET ?? "dev_socket_secret",
+          secret: requireEnv("JWT_SOCKET_SECRET"),
           expiresIn: "60s",
         }
       ),
@@ -362,7 +363,7 @@ export class AuthService {
     const accessToken = this.jwt.sign(
       { sub: userId, sid: sessionId, typ: "access" },
       {
-        secret: process.env.JWT_ACCESS_SECRET ?? "dev_access_secret",
+        secret: requireEnv("JWT_ACCESS_SECRET"),
         expiresIn: "7d",
       }
     )
@@ -375,7 +376,7 @@ export class AuthService {
     let payload: { sub?: string; typ?: string }
     try {
       payload = this.jwt.verify<{ sub?: string; typ?: string }>(dto.challengeToken, {
-        secret: process.env.JWT_ACCESS_SECRET ?? "dev_access_secret",
+        secret: requireEnv("JWT_ACCESS_SECRET"),
       })
     } catch {
       throw expired
@@ -436,7 +437,7 @@ export class AuthService {
     const challengeToken = this.jwt.sign(
       { sub: user.id, typ: "2fa" },
       {
-        secret: process.env.JWT_ACCESS_SECRET ?? "dev_access_secret",
+        secret: requireEnv("JWT_ACCESS_SECRET"),
         expiresIn: TWO_FACTOR_CHALLENGE_TTL,
       }
     )

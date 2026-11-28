@@ -32,6 +32,7 @@ export default function AuthPage() {
 
   useEffect(() => {
     function onMessage(ev: MessageEvent) {
+      if (ev.origin !== window.location.origin) return
       const data = ev.data
       if (!data || typeof data !== "object") return
       if (!("type" in data) || !("token" in data)) return

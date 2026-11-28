@@ -3,6 +3,7 @@ import { Injectable } from "@nestjs/common"
 import { JwtService } from "@nestjs/jwt"
 import type { Prisma } from "@prisma/client"
 import { PrismaService } from "../prisma/prisma.service.js"
+import { requireEnv } from "../common/env.js"
 
 type AccessTokenPayload = { sub?: string; sid?: string; typ?: string }
 
@@ -29,7 +30,7 @@ export class SessionsService {
     let payload: AccessTokenPayload
     try {
       payload = this.jwt.verify<AccessTokenPayload>(token, {
-        secret: process.env.JWT_ACCESS_SECRET ?? "dev_access_secret",
+        secret: requireEnv("JWT_ACCESS_SECRET"),
       })
     } catch {
       return null

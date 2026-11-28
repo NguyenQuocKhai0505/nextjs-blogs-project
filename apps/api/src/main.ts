@@ -4,6 +4,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express"
 import { AppModule } from "./modules/app.module.js"
 import { ValidationPipe } from "@nestjs/common"
 import { buildCorsOptions } from "./common/cors.js"
+import { assertRequiredEnv } from "./common/env.js"
 
 function applyLocalTlsBypass() {
   // Windows antivirus HTTPS inspection often breaks Node fetch (UNABLE_TO_VERIFY_LEAF_SIGNATURE).
@@ -16,6 +17,9 @@ function applyLocalTlsBypass() {
 }
 
 async function bootstrap() {
+  // AppModule's ConfigModule has already loaded .env by the time this runs.
+  assertRequiredEnv()
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     cors: buildCorsOptions(),
   })

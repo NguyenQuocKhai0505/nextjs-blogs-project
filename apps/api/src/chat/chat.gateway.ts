@@ -10,11 +10,10 @@ import type { Server, Socket } from "socket.io"
 import { ChatEvents } from "./chat.events.js"
 import { PrismaService } from "../prisma/prisma.service.js"
 import { SessionsService } from "../sessions/session.service.js"
+import { socketCorsOrigin } from "../common/cors.js"
+
 @WebSocketGateway({
-  cors: {
-    origin: process.env.WEB_URL ?? "http://localhost:3000",
-    credentials: true,
-  },
+  cors: { origin: socketCorsOrigin, credentials: true },
 })
 export class ChatGateway implements OnGatewayDisconnect {
   @WebSocketServer()
