@@ -1,20 +1,15 @@
+// Minimal middleware: keeps signed-in users away from `/auth`.
+// It only checks that the access-token cookie exists. If that token has
+// expired, authFetch clears the cookie on the first 401 and sends the user
+// back to /auth, so this cannot cause a redirect loop.
 
+import { NextRequest, NextResponse } from "next/server"
+import { ACCESS_TOKEN_COOKIE } from "@/lib/token"
 
-// Minimal middleware:
-// - Only prevents logged-in users from accessing `/auth` again.
-// - Route protection is handled inside the corresponding page components
-//   using Better Auth on the Node.js runtime (more reliable than Edge).
+export function middleware(request: NextRequest) {
+  const hasToken = !!request.cookies.get(ACCESS_TOKEN_COOKIE)?.value
 
-import { NextRequest, NextResponse } from "next/server";
-import { getSessionCookie } from "better-auth/cookies";
-
-export async function middleware(request: NextRequest){
-  const pathName = request.nextUrl.pathname
-  const session = await getSessionCookie(request)
-
-  // If user is already logged in and tries to access /auth,
-  // redirect them back to the homepage.
-  if (pathName === "/auth" && session) {
+  if (request.nextUrl.pathname === "/auth" && hasToken) {
     return NextResponse.redirect(new URL("/", request.url))
   }
 
@@ -22,5 +17,5 @@ export async function middleware(request: NextRequest){
 }
 
 export const config = {
-  matcher: ["/auth"]
+  matcher: ["/auth"],
 }
