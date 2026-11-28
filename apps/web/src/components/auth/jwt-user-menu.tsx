@@ -17,6 +17,15 @@ import { DevicesDialog } from "@/components/profile/devices-dialog"
 import { TwoFactorDialog } from "@/components/profile/two-factor-dialog"
 import { authFetch } from "@/lib/auth-fetch"
 import { clearAccessToken } from "@/lib/token"
+
+// Moderation lives in apps/admin. Hidden in production unless the URL is configured.
+const ADMIN_URL =
+  process.env.NEXT_PUBLIC_ADMIN_URL?.trim().replace(/\/+$/, "") ||
+  (process.env.NODE_ENV !== "production" ? "http://localhost:3001" : "")
+
+function openAdmin(path: string) {
+  window.open(`${ADMIN_URL}${path}`, "_blank", "noopener,noreferrer")
+}
 import {
   Flag,
   KeyRound,
@@ -118,18 +127,18 @@ export default function JwtUserMenu({
             <span>Two-factor auth</span>
           </DropdownMenuItem>
 
-          {role === "ADMIN" ? (
+          {role === "ADMIN" && ADMIN_URL ? (
             <>
               <DropdownMenuItem
                 className="cursor-pointer"
-                onClick={() => router.push("/admin/categories")}
+                onClick={() => openAdmin("/categories")}
               >
                 <Settings className="h-4 w-4" />
                 <span>Manage categories</span>
               </DropdownMenuItem>
               <DropdownMenuItem
                 className="cursor-pointer"
-                onClick={() => router.push("/admin/reports")}
+                onClick={() => openAdmin("/reports")}
               >
                 <Flag className="h-4 w-4" />
                 <span>Content reports</span>
