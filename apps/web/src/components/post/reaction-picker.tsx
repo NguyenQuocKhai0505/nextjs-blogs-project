@@ -25,7 +25,14 @@ type Props = {
   size?: "sm" | "md"
   className?: string
   onAuthRequired?: () => void
+  /**
+   * Increment to request a LIKE from outside (e.g. double-tap on the post image).
+   * Never removes an existing reaction.
+   */
+  likeSignal?: number
 }
+
+const LONG_PRESS_MS = 400
 
 function reactionPath(postId?: number, reelId?: number) {
   if (reelId != null) return `/reels/${reelId}/reaction`
@@ -92,6 +99,7 @@ export function ReactionPicker({
   size = "sm",
   className,
   onAuthRequired,
+  likeSignal = 0,
 }: Props) {
   const targetId = reelId ?? postId ?? 0
   const path = reactionPath(postId, reelId)
@@ -105,6 +113,15 @@ export function ReactionPicker({
   const [listFilter, setListFilter] = useState<ReactionType | null>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const longPressedRef = useRef(false)
+
+  const clearPressTimer = useCallback(() => {
+    if (pressTimerRef.current) {
+      clearTimeout(pressTimerRef.current)
+      pressTimerRef.current = null
+    }
+  }, [])
 
   const openPicker = useCallback(() => {
     if (closeTimerRef.current) {
@@ -123,6 +140,7 @@ export function ReactionPicker({
   useEffect(() => {
     return () => {
       if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
+      if (pressTimerRef.current) clearTimeout(pressTimerRef.current)
     }
   }, [])
 
@@ -159,11 +177,19 @@ export function ReactionPicker({
 
   useEffect(() => {
     if (!pickerOpen) return
-    function onDocClick(e: MouseEvent) {
+    // pointerdown covers mouse and touch, so tapping outside closes it on mobile too.
+    function onDocPointerDown(e: PointerEvent) {
       if (!wrapRef.current?.contains(e.target as Node)) setPickerOpen(false)
     }
-    document.addEventListener("mousedown", onDocClick)
-    return () => document.removeEventListener("mousedown", onDocClick)
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setPickerOpen(false)
+    }
+    document.addEventListener("pointerdown", onDocPointerDown)
+    document.addEventListener("keydown", onKeyDown)
+    return () => {
+      document.removeEventListener("pointerdown", onDocPointerDown)
+      document.removeEventListener("keydown", onKeyDown)
+    }
   }, [pickerOpen])
 
   const pick = useCallback(
@@ -195,6 +221,19 @@ export function ReactionPicker({
     [path, reactionCount, onAuthRequired]
   )
 
+  // External "like" request (double-tap). Refs keep this effect keyed on the signal only.
+  const pickRef = useRef(pick)
+  const myReactionRef = useRef(myReaction)
+  useEffect(() => {
+    pickRef.current = pick
+    myReactionRef.current = myReaction
+  })
+  useEffect(() => {
+    if (likeSignal <= 0) return
+    if (myReactionRef.current) return
+    void pickRef.current("LIKE")
+  }, [likeSignal])
+
   const iconSize = size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"
   const activeEmoji = myReaction ? REACTION_EMOJI[myReaction] : null
 
@@ -202,8 +241,13 @@ export function ReactionPicker({
     <div
       ref={wrapRef}
       className={cn("relative inline-flex items-center gap-2", className)}
-      onMouseEnter={openPicker}
-      onMouseLeave={scheduleClosePicker}
+      // Hover only for a real mouse; touch uses long-press on the button below.
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") openPicker()
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse") scheduleClosePicker()
+      }}
     >
       {pickerOpen && (
         // Outer shell: padding-bottom is a hover bridge (margin was a dead gap and closed the picker).
@@ -241,16 +285,46 @@ export function ReactionPicker({
         variant={myReaction ? "default" : "outline"}
         size="sm"
         className={cn(
-          "gap-1.5 rounded-full",
+          "gap-1.5 rounded-full select-none [-webkit-touch-callout:none] transition-transform active:scale-90",
           size === "sm" ? "h-8 px-3" : "px-4"
         )}
         disabled={busy}
+        aria-haspopup="true"
+        aria-expanded={pickerOpen}
+        onPointerDown={(e) => {
+          if (e.pointerType === "mouse") return
+          longPressedRef.current = false
+          clearPressTimer()
+          pressTimerRef.current = setTimeout(() => {
+            longPressedRef.current = true
+            if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(10)
+            openPicker()
+          }, LONG_PRESS_MS)
+        }}
+        onPointerUp={clearPressTimer}
+        onPointerCancel={clearPressTimer}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "mouse") clearPressTimer()
+        }}
+        // Stop the OS context menu / text selection that a long-press would trigger.
+        onContextMenu={(e) => e.preventDefault()}
         onClick={(e) => {
           e.preventDefault()
           e.stopPropagation()
+          if (longPressedRef.current) {
+            // The long-press already opened the picker; don't also toggle LIKE.
+            longPressedRef.current = false
+            return
+          }
           void pick(myReaction ?? "LIKE")
         }}
-        onFocus={openPicker}
+        onKeyDown={(e) => {
+          // Keyboard users: ArrowUp opens the picker (focus no longer auto-opens it).
+          if (e.key === "ArrowUp") {
+            e.preventDefault()
+            openPicker()
+          }
+        }}
       >
         {activeEmoji ? (
           <span
@@ -274,7 +348,9 @@ export function ReactionPicker({
             openReactionList(null)
           }}
         >
-          {reactionCount}
+          <span key={reactionCount} className="ks-count-tick">
+            {reactionCount}
+          </span>
         </button>
       ) : (
         <span className="text-xs font-medium text-muted-foreground">{reactionCount}</span>

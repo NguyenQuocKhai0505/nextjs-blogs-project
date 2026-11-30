@@ -374,5 +374,15 @@
     "voteFail": "Couldn't save your vote.",
     "signIn": "Sign in to vote.",
     "loadFail": "Poll unavailable."
+  },
+  "profile": {
+    "post": "post",
+    "posts": "posts",
+    "followers": "followers",
+    "following": "following",
+    "createPost": "Create post",
+    "noBioOwn": "No bio yet — tap the pencil on your avatar to add one.",
+    "emptyOwn": "You haven’t created any posts yet",
+    "emptyOther": "{name} hasn’t created any posts yet"
   }
 }

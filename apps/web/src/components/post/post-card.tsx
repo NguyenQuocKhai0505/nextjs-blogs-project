@@ -1,12 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { PostCardProps } from "@/lib/types"
 import Link from "next/link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { formatRelativeTime } from "@/lib/utils"
-import { MessageCircle, MoreHorizontal, Pencil, Trash2, Flag } from "lucide-react"
+import { MessageCircle, MoreHorizontal, Pencil, Trash2, Flag, Heart } from "lucide-react"
 import { Button } from "../ui/button"
 import {
   DropdownMenu,
@@ -215,10 +215,40 @@ function PostCard({ post, viewerId = null, viewerRole = null }: PostCardProps) {
   const [commentCount, setCommentCount] = useState(post.commentCount ?? 0)
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [lightboxIndex, setLightboxIndex] = useState(0)
+  const [likeSignal, setLikeSignal] = useState(0)
+  const [heartKey, setHeartKey] = useState(0)
+  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     setCommentCount(post.commentCount ?? 0)
   }, [post.id, post.commentCount])
+
+  useEffect(() => {
+    return () => {
+      if (tapTimerRef.current) clearTimeout(tapTimerRef.current)
+    }
+  }, [])
+
+  /**
+   * Single tap opens the lightbox; a second tap within 250ms likes instead
+   * (and shows the heart). Works for mouse double-click and touch double-tap.
+   */
+  const DOUBLE_TAP_MS = 250
+  const onMediaTap = (index: number) => {
+    if (tapTimerRef.current) {
+      clearTimeout(tapTimerRef.current)
+      tapTimerRef.current = null
+      if (!requireAuth()) return
+      setHeartKey((k) => k + 1)
+      setLikeSignal((s) => s + 1)
+      return
+    }
+    tapTimerRef.current = setTimeout(() => {
+      tapTimerRef.current = null
+      setLightboxIndex(index)
+      setLightboxOpen(true)
+    }, DOUBLE_TAP_MS)
+  }
 
   const requireAuth = () => {
     if (!getAccessToken()) {
@@ -356,15 +386,21 @@ function PostCard({ post, viewerId = null, viewerRole = null }: PostCardProps) {
       </div>
 
       {hasMedia ? (
-        <div className="bg-muted/20">
+        // touch-manipulation disables the browser's double-tap zoom on the image.
+        <div className="relative touch-manipulation bg-muted/20">
           {images.length > 0 ? (
-            <PostMediaGrid
-              imageUrls={images}
-              onOpen={(idx) => {
-                setLightboxIndex(idx)
-                setLightboxOpen(true)
-              }}
-            />
+            <>
+              <PostMediaGrid imageUrls={images} onOpen={onMediaTap} />
+              {heartKey > 0 ? (
+                <span
+                  key={heartKey}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 grid place-items-center"
+                >
+                  <Heart className="ks-heart-burst h-24 w-24 fill-white text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.35)]" />
+                </span>
+              ) : null}
+            </>
           ) : videos[0] ? (
             <PostVideo
               src={videos[0]}
@@ -406,6 +442,7 @@ function PostCard({ post, viewerId = null, viewerRole = null }: PostCardProps) {
               postId={post.id}
               initialCount={post.likeCount ?? 0}
               onAuthRequired={requireAuth}
+              likeSignal={likeSignal}
               className="justify-center"
             />
           </div>

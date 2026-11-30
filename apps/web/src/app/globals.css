@@ -279,8 +279,8 @@ body[data-ks-story-open] .ks-app-shell > header {
   background: conic-gradient(
     from 0deg,
     transparent 0deg,
-    #fb923c 100deg,
-    #ef4444 200deg,
+    var(--brand-to) 120deg,
+    var(--brand-from) 240deg,
     var(--primary) 300deg,
     transparent 360deg
   );
@@ -319,13 +319,111 @@ body[data-ks-story-open] .ks-app-shell > header {
   animation-delay: 0.3s;
 }
 
+/* Double-tap like: heart pops in the middle of the image, then floats away */
+@keyframes ks-heart-burst {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  15% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  30% {
+    transform: scale(0.95);
+  }
+  45% {
+    transform: scale(1);
+  }
+  80% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.1) translateY(-24px);
+    opacity: 0;
+  }
+}
+
+.ks-heart-burst {
+  animation: ks-heart-burst 0.9s ease-out forwards;
+}
+
+/* Counter rolls up when it changes (re-mount via React key) */
+@keyframes ks-count-tick {
+  from {
+    transform: translateY(60%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.ks-count-tick {
+  display: inline-block;
+  animation: ks-count-tick 0.28s ease-out;
+}
+
+/* Skeleton shimmer (replaces animate-pulse) */
+@keyframes ks-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.ks-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--muted) 25%,
+    color-mix(in oklch, var(--muted) 55%, var(--card)) 50%,
+    var(--muted) 75%
+  );
+  background-size: 200% 100%;
+  animation: ks-shimmer 1.4s linear infinite;
+}
+
+/* Unviewed story: slowly rotating brand ring */
+@keyframes ks-story-spin {
+  to {
+    --ks-story-angle: 360deg;
+  }
+}
+
+@property --ks-story-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.ks-story-ring {
+  background: conic-gradient(
+    from var(--ks-story-angle),
+    var(--brand-from),
+    var(--brand-to),
+    var(--online),
+    var(--brand-from)
+  );
+  animation: ks-story-spin 4s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ks-loader-ring {
     animation-duration: 3s;
   }
   .ks-loader-pulse,
-  .ks-loader-dots > span {
+  .ks-loader-dots > span,
+  .ks-post-enter,
+  .ks-ai-float,
+  .ks-reaction-pop,
+  .ks-count-tick,
+  .ks-story-ring,
+  .ks-shimmer {
     animation: none;
+  }
+  .ks-heart-burst {
+    animation-duration: 0.01ms;
   }
 }
 

@@ -79,10 +79,19 @@ export class UsersService {
   async getUserPublic(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, name: true, avatarUrl: true, bio: true, createdAt: true, role: true },
+      select: {
+        id: true,
+        name: true,
+        avatarUrl: true,
+        bio: true,
+        createdAt: true,
+        role: true,
+        _count: { select: { followers: true, following: true } },
+      },
     })
     if (!user) throw new NotFoundException("User not found")
-    return user
+    const { _count, ...rest } = user
+    return { ...rest, followerCount: _count.followers, followingCount: _count.following }
   }
 
   async searchUsers(q: string, limit: number) {

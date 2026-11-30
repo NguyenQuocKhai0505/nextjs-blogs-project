@@ -374,5 +374,15 @@
     "voteFail": "Không lưu được bình chọn.",
     "signIn": "Đăng nhập để bình chọn.",
     "loadFail": "Không tải được bình chọn."
+  },
+  "profile": {
+    "post": "bài viết",
+    "posts": "bài viết",
+    "followers": "người theo dõi",
+    "following": "đang theo dõi",
+    "createPost": "Tạo bài viết",
+    "noBioOwn": "Chưa có tiểu sử — chạm vào biểu tượng bút trên ảnh đại diện để thêm.",
+    "emptyOwn": "Bạn chưa đăng bài viết nào",
+    "emptyOther": "{name} chưa đăng bài viết nào"
   }
 }
