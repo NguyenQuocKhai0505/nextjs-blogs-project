@@ -39,13 +39,13 @@ function StoryRing({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-[76px] shrink-0 flex-col items-center gap-2"
+      className="group flex w-[76px] shrink-0 flex-col items-center gap-2 focus-visible:outline-none"
     >
       <div
         className={cn(
-          "relative rounded-full p-[2.5px]",
+          "relative rounded-full p-[2.5px] transition-transform duration-200 group-hover:scale-105 group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-ring",
           hasStories && hasUnviewed
-            ? "bg-primary p-[2.5px]"
+            ? "ks-story-ring p-[3px]"
             : hasStories
               ? "bg-muted-foreground/30"
               : isOwn

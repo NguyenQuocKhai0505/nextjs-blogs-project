@@ -22,8 +22,19 @@ export function FeedTabs({ mode, onModeChange, disabled }: Props) {
     <div
       role="tablist"
       aria-label={t("home.feedTabsAria")}
-      className="flex w-full gap-0 border-b border-border"
+      className="relative flex w-full gap-0 border-b border-border"
     >
+      {/* One shared indicator that slides between tabs */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute bottom-0 left-0 flex h-0.5 justify-center transition-transform duration-300 ease-out motion-reduce:transition-none"
+        style={{
+          width: `${100 / tabs.length}%`,
+          transform: `translateX(${Math.max(0, tabs.findIndex((x) => x.id === mode)) * 100}%)`,
+        }}
+      >
+        <span className="h-full w-[calc(100%-3rem)] rounded-full bg-primary" />
+      </span>
       {tabs.map((tab) => (
         <button
           key={tab.id}
@@ -39,9 +50,6 @@ export function FeedTabs({ mode, onModeChange, disabled }: Props) {
           onClick={() => onModeChange(tab.id)}
         >
           {tab.label}
-          {mode === tab.id ? (
-            <span className="absolute inset-x-6 bottom-0 h-0.5 rounded-full bg-primary" />
-          ) : null}
         </button>
       ))}
     </div>
