@@ -8,6 +8,7 @@ import { useState } from "react"
 import PostList from "@/components/post/post-list"
 import type { FeedPost } from "@/lib/types"
 import { cn } from "@/lib/utils"
+import { useProfileEmptyLabel } from "@/components/profile/profile-meta"
 
 function parseMedia(media?: string | string[] | null): string[] {
   if (!media) return []
@@ -24,13 +25,16 @@ export function ProfilePostsSection({
   posts,
   viewerId,
   viewerRole,
-  emptyLabel,
+  isOwnProfile,
+  ownerName,
 }: {
   posts: FeedPost[]
   viewerId: string | null
   viewerRole: "USER" | "ADMIN" | null
-  emptyLabel: string
+  isOwnProfile: boolean
+  ownerName: string
 }) {
+  const emptyLabel = useProfileEmptyLabel(isOwnProfile, ownerName)
   const [mode, setMode] = useState<"grid" | "list">("grid")
 
   if (posts.length === 0) {

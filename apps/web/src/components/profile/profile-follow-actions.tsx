@@ -72,6 +72,7 @@ export default function ProfileFollowActions({
       if (!res.ok) throw new Error("fail")
       toast.success(rel.followsYou ? "You are now friends — you can chat." : "Following")
       await refresh()
+      router.refresh() // re-render follower counts on the profile
     } catch {
       toast.error("Could not follow.")
     } finally {
@@ -88,6 +89,7 @@ export default function ProfileFollowActions({
       if (!res.ok) throw new Error("fail")
       toast.success("Unfollowed")
       await refresh()
+      router.refresh() // re-render follower counts on the profile
     } catch {
       toast.error("Could not unfollow.")
     } finally {
